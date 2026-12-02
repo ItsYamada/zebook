@@ -34,8 +34,7 @@ app.get('/api/health/db', async (_req, res) => {
 });
 // Starts the book import right now (does nothing if it is already running). Safe to open in a browser.
 app.get('/api/health/import-now', (_req, res) => {
-  const { started } = requestImport();
-  res.json({ started, import: importStatus });
+  requestImport().then(({ started }) => res.json({ started, import: importStatus }));
 });
 app.use('/api/auth', authRoutes);
 app.use('/api/books', bookRoutes);

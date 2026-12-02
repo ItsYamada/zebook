@@ -81,6 +81,83 @@ function remember(bookId, pages) {
   while (memory.size > CACHE_LIMIT) memory.delete(memory.keys().next().value);
 }
 
+// ---------- Standard Ebooks (chapter files on GitHub) ----------
+const SE_RAW = (process.env.BOOK_TEXT_RAW_BASE || 'https://raw.githubusercontent.com/standardebooks').replace(/\/$/, '');
+export const seRepo = (fileUrl) => {
+  const m = /standardebooks\.org\/ebooks\/([^?#]+)/.exec(fileUrl || '');
+  return m ? m[1].replace(/\/+$/, '').split('/').join('_') : null; // .../jane-austen/pride-and-prejudice -> jane-austen_pride-and-prejudice
+};
+
+async function fetchPlain(url) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 25000);
+  try {
+    const res = await fetch(url, { signal: ctrl.signal, headers: { 'User-Agent': 'ZeBook-student-project (IPT102 school project)' } });
+    if (!res.ok) { console.warn(`book text: ${res.status} for ${url}`); return null; }
+    return await res.text();
+  } catch (err) {
+    console.warn(`book text: ${err.name || 'error'} for ${url}`);
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+const NAMED = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', mdash: '—', ndash: '–', hellip: '…', ldquo: '“', rdquo: '”', lsquo: '‘', rsquo: '’' };
+function decodeEntities(s) {
+  return s.replace(/&(#x[0-9a-f]+|#[0-9]+|[a-z]+);/gi, (whole, code) => {
+    if (code[0] === '#') {
+      const n = code[1].toLowerCase() === 'x' ? parseInt(code.slice(2), 16) : parseInt(code.slice(1), 10);
+      return Number.isFinite(n) && n > 0 && n < 0x110000 ? String.fromCodePoint(n) : whole;
+    }
+    return NAMED[code.toLowerCase()] ?? whole;
+  });
+}
+
+// Turns one chapter file (XHTML) into plain text with blank lines between paragraphs.
+export function xhtmlToText(xhtml) {
+  let t = xhtml.replace(/<\?xml[^>]*\?>/g, '').replace(/<head[\s\S]*?<\/head>/gi, '').replace(/<(script|style)[\s\S]*?<\/\1>/gi, '');
+  const body = /<body[^>]*>([\s\S]*)<\/body>/i.exec(t);
+  if (body) t = body[1];
+  t = t.replace(/<a\b[^>]*epub:type="[^"]*noteref[^"]*"[^>]*>[\s\S]*?<\/a>/gi, '') // footnote numbers
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<(h[1-6])\b/gi, '\n\n<$1')
+    .replace(/<\/(p|h[1-6]|div|section|article|blockquote|li|tr|figure|figcaption|table|ul|ol|header|footer|aside)>/gi, '\n\n')
+    .replace(/<img[^>]*>/gi, '')
+    .replace(/<[^>]+>/g, '');
+  return decodeEntities(t).replace(/[ \t\u00a0]+/g, ' ').replace(/ ?\n ?/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+
+async function fetchStandardEbook(repo) {
+  const opf = await fetchPlain(`${SE_RAW}/${repo}/master/src/epub/content.opf`);
+  if (!opf) return null;
+  const manifest = new Map();
+  for (const m of opf.matchAll(/<item\b[^>]*>/g)) {
+    const id = /\bid="([^"]+)"/.exec(m[0])?.[1];
+    const href = /\bhref="([^"]+)"/.exec(m[0])?.[1];
+    if (id && href) manifest.set(id, href);
+  }
+  const hrefs = [...opf.matchAll(/<itemref\b[^>]*idref="([^"]+)"/g)]
+    .map((m) => manifest.get(m[1]))
+    .filter((h) => h && /\.xhtml$/.test(h) && !/(titlepage|imprint|colophon|uncopyright|halftitlepage|loi|endnotes|toc)\.xhtml$/.test(h));
+  if (!hrefs.length) return null;
+
+  const parts = new Array(hrefs.length);
+  let next = 0;
+  let failed = 0;
+  const worker = async () => {
+    for (;;) {
+      const i = next; next += 1;
+      if (i >= hrefs.length) return;
+      const xhtml = await fetchPlain(`${SE_RAW}/${repo}/master/src/epub/${hrefs[i]}`);
+      if (xhtml) parts[i] = xhtmlToText(xhtml); else failed += 1;
+    }
+  };
+  await Promise.all(Array.from({ length: 6 }, worker));
+  if (failed > hrefs.length / 2) return null; // most chapters could not be loaded
+  return parts.filter(Boolean).join('\n\n');
+}
+
 /**
  * Returns the book as an array of pages, or null if the text cannot be loaded right now.
  * Order: memory -> database cache (book_texts) -> the online source. A successful download is
@@ -97,11 +174,16 @@ export async function loadPages(book) {
   } catch { /* cache table missing: continue without it */ }
 
   if (!text) {
-    const id = gutenbergId(book.file_url);
-    if (!id) return null;
-    for (const url of candidateUrls(id)) {
-      const raw = await fetchText(url);
-      if (raw) { text = cleanGutenberg(raw); break; }
+    const repo = seRepo(book.file_url);
+    if (repo) {
+      text = await fetchStandardEbook(repo);
+    } else {
+      const id = gutenbergId(book.file_url);
+      if (!id) return null;
+      for (const url of candidateUrls(id)) {
+        const raw = await fetchText(url);
+        if (raw) { text = cleanGutenberg(raw); break; }
+      }
     }
     if (!text) return null;
     try {

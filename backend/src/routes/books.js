@@ -123,10 +123,11 @@ router.post('/:id/download', requireAuth, async (req, res) => {
 router.get('/:id/cover', async (req, res) => {
   const bookId = Number.parseInt(req.params.id, 10);
   if (!Number.isInteger(bookId) || bookId < 1) return res.status(400).end();
-  const { rows } = await query('SELECT id, title, author FROM books WHERE id = ?', [bookId]);
+  const { rows } = await query('SELECT id, title, author, cover_url FROM books WHERE id = ?', [bookId]);
   if (!rows.length) return res.status(404).end();
 
-  const url = await resolveCover(rows[0]);
+  let url = await resolveCover(rows[0]);
+  if (!url && /^https:\/\/standardebooks\.org\//.test(rows[0].cover_url || '')) url = rows[0].cover_url; // second choice
   if (!url) {
     res.set('Cache-Control', 'public, max-age=300');
     return res.status(404).end(); // the apps then show the drawn cover

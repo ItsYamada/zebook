@@ -9,18 +9,15 @@ try {
   console.error('Database setup failed:', err.message);
 }
 
-// The catalog is topped up to BOOK_TARGET books in the background (default 260; set BOOK_TARGET=0 to switch it off).
-const raw = process.env.BOOK_TARGET;
-const target = raw === undefined || raw === '' || Number.isNaN(Number(raw)) ? 260 : Number(raw);
-
 app.listen(config.port, () => {
   console.log(`ZeBook running on port ${config.port}`);
-  if (target > 0) {
-    importStatus.state = 'waiting';
-    importStatus.note = 'The importer starts a few seconds after the server, so the site is ready first';
-    startImporter(target); // retries by itself if the catalog website is busy
-  } else {
+  // Loads backend/data/books.json into the catalog a few seconds after start (set BOOK_TARGET=0 to switch it off).
+  if (process.env.BOOK_TARGET === '0') {
     importStatus.state = 'disabled';
-    importStatus.note = 'BOOK_TARGET is 0, so the importer is switched off';
+    importStatus.note = 'BOOK_TARGET is 0, so the book import is switched off';
+  } else {
+    importStatus.state = 'waiting';
+    importStatus.note = 'The book list is loaded a few seconds after the server starts';
+    startImporter();
   }
 });
