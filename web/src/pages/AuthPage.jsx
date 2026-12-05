@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../AuthContext.jsx';
+import { api } from '../api.js';
 
 // Decorative shelf: each spine is [width, height, color]
 const SPINES = [
@@ -24,7 +25,66 @@ const FLAG = 'zebook_returning';
 const wasHere = () => { try { return localStorage.getItem(FLAG) === '1'; } catch { return false; } };
 const markHere = () => { try { localStorage.setItem(FLAG, '1'); } catch { /* storage unavailable */ } };
 
+function Recovery({ mode }) {
+  const isReset = mode === 'reset';
+  const [email, setEmail] = useState('');
+  const [code, setCode] = useState('');
+  const [password, setPassword] = useState('');
+  const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  async function onSubmit(e) {
+    e.preventDefault();
+    setBusy(true);
+    setError('');
+    setMessage('');
+    try {
+      const data = isReset
+        ? await api('/auth/reset', { method: 'POST', body: { email, code, password } })
+        : await api('/auth/forgot', { method: 'POST', body: { email } });
+      setMessage(data.resetCode ? `${data.message} Your reset code is ${data.resetCode}.` : data.message);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <main className="auth">
+      <section className="auth-art">
+        <h1 className="brand">Ze<span>Book</span></h1>
+        <p className="tagline">Reset the password for your ZeBook account.</p>
+        <Shelf />
+      </section>
+      <section className="auth-panel">
+        <form onSubmit={onSubmit} className="auth-form">
+          <h2>{isReset ? 'Choose a new password' : 'Reset your password'}</h2>
+          <p className="muted">{isReset ? 'Enter the code from the previous step and a new password.' : 'We will prepare a reset code for this email.'}</p>
+          {error && <div className="alert" role="alert">{error}</div>}
+          {message && <div className="notice">{message}</div>}
+          <label>Email<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required /></label>
+          {isReset && (
+            <>
+              <label>Reset code<input value={code} onChange={(e) => setCode(e.target.value)} inputMode="numeric" required /></label>
+              <label>New password<input type="password" value={password} onChange={(e) => setPassword(e.target.value)} minLength={8} required /><span className="hint">At least 8 characters, with a letter and a number.</span></label>
+            </>
+          )}
+          <button className="btn primary" disabled={busy}>{busy ? 'Please wait…' : isReset ? 'Update password' : 'Send reset code'}</button>
+          <p className="switch">
+            {isReset ? <Link to="/login">Back to log in</Link> : <Link to="/reset">I have a code</Link>}
+            {' · '}
+            <Link to="/login">Log in</Link>
+          </p>
+        </form>
+      </section>
+    </main>
+  );
+}
+
 export default function AuthPage({ mode }) {
+  if (mode === 'forgot' || mode === 'reset') return <Recovery mode={mode} />;
   const isRegister = mode === 'register';
   const { login, register, continueAsGuest } = useAuth();
   const navigate = useNavigate();
@@ -103,7 +163,7 @@ export default function AuthPage({ mode }) {
               minLength={isRegister ? 8 : undefined}
               required
             />
-            {isRegister && !fieldError('password') && <span className="hint">At least 8 characters.</span>}
+            {isRegister && !fieldError('password') && <span className="hint">At least 8 characters, with a letter and a number.</span>}
             {fieldError('password') && <span className="field-error">{fieldError('password')}</span>}
           </label>
 
@@ -117,6 +177,7 @@ export default function AuthPage({ mode }) {
             Continue as guest (5 downloads)
           </button>
 
+          {!isRegister && <p className="switch"><Link to="/forgot">Forgot your password?</Link></p>}
           <p className="switch">
             {isRegister ? 'Already have an account?' : 'New here?'}{' '}
             <Link to={isRegister ? '/login' : '/register'}>{isRegister ? 'Log in' : 'Create an account'}</Link>

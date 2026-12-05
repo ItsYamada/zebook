@@ -24,7 +24,7 @@ const NAV = [
 ];
 
 export default function Layout() {
-  const { me, logout } = useAuth();
+  const { me, logout, beginUpgrade } = useAuth();
   const isAdmin = me.user?.role === 'admin';
   const items = isAdmin ? [...NAV, ['/admin', 'Admin', '▦']] : NAV;
 
@@ -51,8 +51,8 @@ export default function Layout() {
 
       {me.isGuest && (
         <div className="banner">
-          Browsing as a guest: {me.downloads.limit} downloads per session.{' '}
-          <Link to="/register" onClick={logout}>Create an account</Link> for 10 downloads, My Library and favorites.
+          Browsing as a guest: {me.downloads.limit} downloads on this device.{' '}
+          <button type="button" className="text-btn" onClick={beginUpgrade}>Create an account</button> for 10 downloads, My Library and favorites.
         </div>
       )}
 

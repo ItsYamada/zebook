@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { query } from './db.js';
+import { CATALOG_MINIMUM, publicationYear } from './lib/bookMeta.js';
 
 // Loads the book catalog from backend/data/books.json into the database. The file lists about 380 well-known
 // public-domain books from Standard Ebooks (title, author, category, description and the book's address), so
@@ -40,11 +41,15 @@ export async function importBooks() {
     const key = identity(b.title, b.author);
     const have = byIdentity.get(key);
     const cover = `${b.url}/downloads/cover.jpg`;
+    const year = publicationYear(b.description);
 
     if (have) {
       // A book that came from the old source now points to the Standard Ebooks edition (better text, reliable site).
       if (/gutenberg\.org/.test(have.file_url || '')) {
-        await query('UPDATE books SET file_url = ?, description = ?, cover_url = ? WHERE id = ?', [b.url, String(b.description || '').slice(0, 900), cover, have.id]);
+        await query(
+          'UPDATE books SET file_url = ?, description = ?, cover_url = ?, `year` = COALESCE(`year`, ?) WHERE id = ?',
+          [b.url, String(b.description || '').slice(0, 900), cover, year, have.id],
+        );
         have.file_url = b.url;
         updated += 1;
       }
@@ -52,8 +57,8 @@ export async function importBooks() {
     }
     try {
       const r = await query(
-        "INSERT IGNORE INTO books (title, author, genre, description, language, `year`, cover_url, file_url) VALUES (?, ?, ?, ?, 'English', NULL, ?, ?)",
-        [b.title.slice(0, 300), b.author.slice(0, 200), b.genre, String(b.description || '').slice(0, 900), cover, b.url]
+        "INSERT IGNORE INTO books (title, author, genre, description, language, `year`, cover_url, file_url) VALUES (?, ?, ?, ?, 'English', ?, ?, ?)",
+        [b.title.slice(0, 300), b.author.slice(0, 200), b.genre, String(b.description || '').slice(0, 900), year, cover, b.url]
       );
       if (r.rowCount > 0) { added += 1; byIdentity.set(key, { title: b.title, author: b.author, file_url: b.url }); }
     } catch (err) {
@@ -63,8 +68,16 @@ export async function importBooks() {
 
   const { rows } = await query('SELECT COUNT(*) AS n FROM books');
   const total = Number(rows[0].n);
+  const short = total < CATALOG_MINIMUM;
   console.log(`Book import: ${added} added, ${updated} updated, the catalog now has ${total} books`);
-  setStatus({ state: 'done', added, updated, total, note: `The catalog has ${total} books` });
+  setStatus({
+    state: short ? 'short' : 'done',
+    added,
+    updated,
+    total,
+    lastError: short ? `Catalog has ${total} books, which is under ${CATALOG_MINIMUM}` : null,
+    note: short ? `Only ${total} books are loaded. At least ${CATALOG_MINIMUM} are required.` : `The catalog has ${total} books`,
+  });
 }
 
 // ---------- running it ----------

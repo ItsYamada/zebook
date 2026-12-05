@@ -6,6 +6,7 @@
   "description": "ZeBook: web + API in one app (deployed on Wasmer Edge)",
   "scripts": {
     "start": "node backend/src/server.js",
+    "test": "node --test backend/test/rules.test.js",
     "build:web": "npm --prefix web install && npm --prefix web run build"
   },
   "engines": {

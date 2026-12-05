@@ -5,8 +5,10 @@ import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-cont
 import { AuthProvider, useAuth } from './src/AuthContext';
 import AuthScreen from './src/screens/AuthScreen';
 import DiscoverScreen from './src/screens/DiscoverScreen';
-import SoonScreen from './src/screens/SoonScreen';
+import AssistantScreen from './src/screens/AssistantScreen';
+import LibraryScreen from './src/screens/LibraryScreen';
 import ReaderScreen from './src/screens/ReaderScreen';
+import BookScreen from './src/screens/BookScreen';
 import AccountScreen from './src/screens/AccountScreen';
 import Logo from './src/components/Logo';
 import Meter from './src/components/Meter';
@@ -25,6 +27,7 @@ function Main() {
   const { me } = useAuth();
   const [tab, setTab] = useState('discover');
   const [reading, setReading] = useState(null);
+  const [detailId, setDetailId] = useState(null);
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.paper }}>
@@ -41,13 +44,20 @@ function Main() {
       )}
 
       <View style={{ flex: 1 }}>
-        {tab === 'discover' && <DiscoverScreen onRead={setReading} />}
-        {tab === 'library' && <SoonScreen kind="library" />}
-        {tab === 'favorites' && <SoonScreen kind="favorites" />}
-        {tab === 'assistant' && <SoonScreen kind="assistant" />}
+        {tab === 'discover' && <DiscoverScreen onRead={setReading} onOpen={(book) => setDetailId(book.id)} />}
+        {tab === 'library' && <LibraryScreen onRead={setReading} />}
+        {tab === 'favorites' && <LibraryScreen favoritesOnly onRead={setReading} />}
+        {tab === 'assistant' && <AssistantScreen onRead={setReading} />}
         {tab === 'account' && <AccountScreen />}
       </View>
 
+      {detailId && (
+        <BookScreen
+          bookId={detailId}
+          onClose={() => setDetailId(null)}
+          onRead={(book) => { setDetailId(null); setReading(book); }}
+        />
+      )}
       {reading && <ReaderScreen book={reading} onClose={() => setReading(null)} />}
 
       <View style={[styles.tabbar, { paddingBottom: insets.bottom + 6 }]}>

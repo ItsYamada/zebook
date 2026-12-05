@@ -9,7 +9,7 @@ const store = {
 
 export default function Reader() {
   const { id } = useParams();
-  const [page, setPage] = useState(() => parseInt(store.get(`zebook_page_${id}`, '1'), 10) || 1);
+  const [page, setPage] = useState(null);
   const [size, setSize] = useState(() => parseInt(store.get('zebook_font', '19'), 10) || 19);
   const [data, setData] = useState(null);
   const [status, setStatus] = useState('loading'); // loading | ready | error
@@ -17,6 +17,15 @@ export default function Reader() {
   const [retry, setRetry] = useState(0);
 
   useEffect(() => {
+    let cancelled = false;
+    api(`/books/${id}/progress`)
+      .then((data) => { if (!cancelled) setPage(data.page || parseInt(store.get(`zebook_page_${id}`, '1'), 10) || 1); })
+      .catch(() => { if (!cancelled) setPage(parseInt(store.get(`zebook_page_${id}`, '1'), 10) || 1); });
+    return () => { cancelled = true; };
+  }, [id]);
+
+  useEffect(() => {
+    if (!page) return;
     let cancelled = false;
     setStatus('loading');
     api(`/books/${id}/read?page=${page}`)
@@ -31,6 +40,14 @@ export default function Reader() {
       .catch((e) => { if (!cancelled) { setError(e); setStatus('error'); } });
     return () => { cancelled = true; };
   }, [id, page, retry]);
+
+  useEffect(() => {
+    if (!page || status !== 'ready') return undefined;
+    const timer = setTimeout(() => {
+      api(`/books/${id}/progress`, { method: 'PUT', body: { page } }).catch(() => {});
+    }, 400);
+    return () => clearTimeout(timer);
+  }, [id, page, status]);
 
   useEffect(() => {
     const onKey = (e) => {

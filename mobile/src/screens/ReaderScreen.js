@@ -24,8 +24,12 @@ export default function ReaderScreen({ book, onClose }) {
     (async () => {
       let p = 1;
       try {
-        const saved = await SecureStore.getItemAsync(progressKey);
-        if (saved) p = parseInt(saved, 10) || 1;
+        const remote = await api(`/books/${book.id}/progress`);
+        if (remote?.page) p = remote.page;
+        else {
+          const saved = await SecureStore.getItemAsync(progressKey);
+          if (saved) p = parseInt(saved, 10) || 1;
+        }
         const s = await SecureStore.getItemAsync('zebook_font');
         if (s) setSize(parseInt(s, 10) || 18);
       } catch { /* storage unavailable */ }
@@ -42,6 +46,7 @@ export default function ReaderScreen({ book, onClose }) {
       scroller.current?.scrollTo({ y: 0, animated: false });
       if (d.page !== p) setPage(d.page);
       try { await SecureStore.setItemAsync(progressKey, String(d.page)); } catch { /* ignore */ }
+      api(`/books/${book.id}/progress`, { method: 'PUT', body: { page: d.page } }).catch(() => {});
     } catch (e) {
       setError(e);
       setStatus('error');

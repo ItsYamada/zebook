@@ -17,8 +17,10 @@ export default function Discover() {
   const { me, refresh } = useAuth();
   const [books, setBooks] = useState([]);
   const [genres, setGenres] = useState([]);
-  const [search, setSearch] = useState('');
+  const [title, setTitle] = useState('');
+  const [author, setAuthor] = useState('');
   const [genre, setGenre] = useState('');
+  const [sort, setSort] = useState('title');
   const [page, setPage] = useState(1);
   const [pageInfo, setPageInfo] = useState({ total: 0, totalPages: 1 });
   const [status, setStatus] = useState('loading');
@@ -26,7 +28,8 @@ export default function Discover() {
   const [busyId, setBusyId] = useState(null);
   const [toast, setToast] = useState(null);
 
-  const query = useDebounced(search.trim());
+  const titleQuery = useDebounced(title.trim());
+  const authorQuery = useDebounced(author.trim());
   const { used, limit } = me.downloads;
   const limitReached = used >= limit;
 
@@ -34,12 +37,12 @@ export default function Discover() {
     api('/books/genres').then((d) => setGenres(d.genres)).catch(() => {});
   }, []);
 
-  useEffect(() => { setPage(1); }, [query, genre]);
+  useEffect(() => { setPage(1); }, [titleQuery, authorQuery, genre, sort]);
 
   useEffect(() => {
     let cancelled = false;
     setStatus('loading');
-    const qs = new URLSearchParams({ search: query, genre, page, limit: 24 });
+    const qs = new URLSearchParams({ title: titleQuery, author: authorQuery, genre, sort, page, limit: 24 });
     api(`/books?${qs}`)
       .then((d) => {
         if (cancelled) return;
@@ -49,7 +52,7 @@ export default function Discover() {
       })
       .catch((e) => { if (!cancelled) { setError(e.message); setStatus('error'); } });
     return () => { cancelled = true; };
-  }, [query, genre, page]);
+  }, [titleQuery, authorQuery, genre, sort, page]);
 
   useEffect(() => {
     if (!toast) return;
@@ -75,16 +78,14 @@ export default function Discover() {
     <>
       <section className="hero">
         <h1>Find your next read</h1>
-        <p>Search the ZeBook library by title, author or topic.</p>
-        <div className="searchbox">
-          <span aria-hidden="true">⌕</span>
-          <input
-            type="search"
-            placeholder="Search books, authors, topics…"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            aria-label="Search books"
-          />
+        <p>Filter the ZeBook library by title, author, and category.</p>
+        <div className="filters">
+          <input type="search" placeholder="Title" value={title} onChange={(e) => setTitle(e.target.value)} aria-label="Filter by title" />
+          <input type="search" placeholder="Author" value={author} onChange={(e) => setAuthor(e.target.value)} aria-label="Filter by author" />
+          <select value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Sort books">
+            <option value="title">Sort by title</option>
+            <option value="author">Sort by author</option>
+          </select>
         </div>
         <div className="chips" role="group" aria-label="Filter by category">
           <button className={`chip-btn ${genre === '' ? 'on' : ''}`} onClick={() => setGenre('')}>All</button>
@@ -106,8 +107,8 @@ export default function Discover() {
 
         {status === 'ready' && books.length === 0 && (
           <div className="empty">
-            <h3>{query || genre ? 'No books match your search' : 'The library is empty'}</h3>
-            <p className="muted">{query || genre ? 'Try a different title, author or category.' : 'Add books to the database and they will appear here.'}</p>
+            <h3>{titleQuery || authorQuery || genre ? 'No books match your search' : 'The library is empty'}</h3>
+            <p className="muted">{titleQuery || authorQuery || genre ? 'Try a different title, author or category.' : 'Add books to the database and they will appear here.'}</p>
           </div>
         )}
 
@@ -116,7 +117,7 @@ export default function Discover() {
             <li key={b.id} className="book">
               <Cover book={b} />
               <div className="meta">
-                <strong title={b.title}>{b.title}</strong>
+                <strong title={b.title}><Link to={`/book/${b.id}`}>{b.title}</Link></strong>
                 <span>{b.author}{b.year ? ` · ${b.year}` : ''}</span>
               </div>
               {b.downloaded ? (

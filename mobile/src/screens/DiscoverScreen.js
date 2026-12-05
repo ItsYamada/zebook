@@ -7,15 +7,17 @@ import { colors, serif } from '../theme';
 
 const PAGE = 20;
 
-export default function DiscoverScreen({ onRead }) {
+export default function DiscoverScreen({ onRead, onOpen }) {
   const { me, refresh } = useAuth();
   const { width } = useWindowDimensions();
   const cardW = (width - 16 * 2 - 14) / 2;
 
   const [books, setBooks] = useState([]);
   const [genres, setGenres] = useState([]);
-  const [search, setSearch] = useState('');
-  const [query, setQuery] = useState('');
+  const [title, setTitle] = useState('');
+  const [author, setAuthor] = useState('');
+  const [titleQuery, setTitleQuery] = useState('');
+  const [authorQuery, setAuthorQuery] = useState('');
   const [genre, setGenre] = useState('');
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
@@ -34,15 +36,15 @@ export default function DiscoverScreen({ onRead }) {
 
   // debounce the search box
   useEffect(() => {
-    const t = setTimeout(() => setQuery(search.trim()), 350);
+    const t = setTimeout(() => { setTitleQuery(title.trim()); setAuthorQuery(author.trim()); }, 350);
     return () => clearTimeout(t);
-  }, [search]);
+  }, [title, author]);
 
   const load = useCallback(async (pageToLoad, replace) => {
     const id = ++reqId.current;
     if (replace) setStatus('loading'); else setLoadingMore(true);
     try {
-      const qs = new URLSearchParams({ search: query, genre, page: String(pageToLoad), limit: String(PAGE) });
+      const qs = new URLSearchParams({ title: titleQuery, author: authorQuery, genre, page: String(pageToLoad), limit: String(PAGE) });
       const d = await api(`/books?${qs}`);
       if (id !== reqId.current) return; // a newer request replaced this one
       setBooks((prev) => (replace ? d.books : [...prev, ...d.books]));
@@ -57,7 +59,7 @@ export default function DiscoverScreen({ onRead }) {
     } finally {
       if (id === reqId.current) setLoadingMore(false);
     }
-  }, [query, genre]);
+  }, [titleQuery, authorQuery, genre]);
 
   useEffect(() => { load(1, true); }, [load]);
 
@@ -92,11 +94,18 @@ export default function DiscoverScreen({ onRead }) {
         <View style={styles.searchBox}>
           <Text style={styles.searchIcon}>🔎</Text>
           <TextInput
-            style={styles.searchInput} value={search} onChangeText={setSearch}
-            placeholder="Search books, authors, topics…" placeholderTextColor="#8a93a3"
+            style={styles.searchInput} value={title} onChangeText={setTitle}
+            placeholder="Title" placeholderTextColor="#8a93a3"
             returnKeyType="search" autoCapitalize="none" autoCorrect={false}
           />
-          {!!search && <Pressable onPress={() => setSearch('')} hitSlop={10}><Text style={styles.clear}>✕</Text></Pressable>}
+        </View>
+        <View style={styles.searchBox}>
+          <Text style={styles.searchIcon}>✍️</Text>
+          <TextInput
+            style={styles.searchInput} value={author} onChangeText={setAuthor}
+            placeholder="Author" placeholderTextColor="#8a93a3"
+            returnKeyType="search" autoCapitalize="words" autoCorrect={false}
+          />
         </View>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingRight: 16 }}>
           <Chip label="All" on={genre === ''} onPress={() => setGenre('')} />
@@ -127,19 +136,19 @@ export default function DiscoverScreen({ onRead }) {
           status === 'loading' ? <ActivityIndicator style={{ marginTop: 40 }} color={colors.teal} size="large" /> :
           status === 'ready' ? (
             <View style={styles.empty}>
-              <Text style={styles.emptyTitle}>{query || genre ? 'No books match your search' : 'The library is empty'}</Text>
-              <Text style={styles.muted}>{query || genre ? 'Try a different title, author or category.' : 'Add books to the database and they will appear here.'}</Text>
+              <Text style={styles.emptyTitle}>{titleQuery || authorQuery || genre ? 'No books match your search' : 'The library is empty'}</Text>
+              <Text style={styles.muted}>{titleQuery || authorQuery || genre ? 'Try a different title, author or category.' : 'Add books to the database and they will appear here.'}</Text>
             </View>
           ) : null
         }
         ListFooterComponent={loadingMore ? <ActivityIndicator style={{ marginVertical: 16 }} color={colors.teal} /> : null}
         renderItem={({ item: b }) => (
           <View style={{ width: cardW, gap: 6 }}>
-            <Cover book={b} />
-            <View style={{ minHeight: 40 }}>
+            <Pressable onPress={() => onOpen?.(b)}><Cover book={b} /></Pressable>
+            <Pressable onPress={() => onOpen?.(b)} style={{ minHeight: 40 }}>
               <Text style={styles.bookTitle} numberOfLines={1}>{b.title}</Text>
               <Text style={styles.bookMeta} numberOfLines={1}>{b.author}{b.year ? ` · ${b.year}` : ''}</Text>
-            </View>
+            </Pressable>
             {b.downloaded ? (
               <Pressable style={[styles.dl, styles.dlRead]} onPress={() => onRead(b)}>
                 <Text style={styles.dlReadText}>📖 Read</Text>

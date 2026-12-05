@@ -2,7 +2,32 @@ import * as SecureStore from 'expo-secure-store';
 import { API_URL } from './config';
 
 const KEY = 'zebook_token';
+const DEVICE = 'zebook_device';
 let token = null;
+let deviceKey = null;
+
+function makeId() {
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+    const r = Math.random() * 16 | 0;
+    return (c === 'x' ? r : ((r & 0x3) | 0x8)).toString(16);
+  });
+}
+
+export async function ensureDeviceKey() {
+  if (deviceKey) return deviceKey;
+  try {
+    deviceKey = await SecureStore.getItemAsync(DEVICE);
+    if (!deviceKey) {
+      deviceKey = makeId();
+      await SecureStore.setItemAsync(DEVICE, deviceKey);
+    }
+  } catch {
+    deviceKey = deviceKey || makeId();
+  }
+  return deviceKey;
+}
+
+export const getToken = () => token;
 
 export async function loadToken() {
   try { token = await SecureStore.getItemAsync(KEY); } catch { token = null; }
@@ -25,12 +50,14 @@ export class ApiError extends Error {
   }
 }
 
-export async function api(path, { method = 'GET', body } = {}) {
+export async function api(path, { method = 'GET', body, timeout = 25000 } = {}) {
   const headers = { 'Content-Type': 'application/json' };
   if (token) headers.Authorization = `Bearer ${token}`;
+  const device = await ensureDeviceKey();
+  if (device) headers['X-Device-Key'] = device;
 
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 25000); // cloud apps can wake up slowly
+  const timer = setTimeout(() => controller.abort(), timeout); // cloud apps can wake up slowly
   let res;
   try {
     res = await fetch(`${API_URL}${path}`, {
@@ -40,7 +67,9 @@ export async function api(path, { method = 'GET', body } = {}) {
       signal: controller.signal,
     });
   } catch {
-    throw new ApiError(0, 'Cannot reach the server. Check your internet connection and the API_URL in src/config.js.');
+    throw new ApiError(0, controller.signal.aborted
+      ? 'That took too long. Try again.'
+      : 'Cannot reach the server. Check your internet connection and the API_URL in src/config.js.');
   } finally {
     clearTimeout(timer);
   }

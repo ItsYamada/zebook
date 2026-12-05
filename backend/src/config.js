@@ -27,15 +27,40 @@ function databaseConfig() {
   return null;
 }
 
+// Model ids are path segments in the Gemini URL, so only a plain name is accepted.
+function geminiModel() {
+  const raw = (env.GEMINI_MODEL || 'gemini-2.5-flash').trim();
+  return /^[A-Za-z0-9][A-Za-z0-9._-]{0,80}$/.test(raw) ? raw : 'gemini-2.5-flash';
+}
+
 export const config = {
   port: env.PORT || 5000,
   db: databaseConfig(),
   dbSsl: env.DB_SSL === 'true',
   jwtSecret: env.JWT_SECRET,
-  corsOrigin: env.CORS_ORIGIN ? env.CORS_ORIGIN.split(',') : '*',
+  corsOrigin: env.CORS_ORIGIN
+    ? env.CORS_ORIGIN.split(',').map((origin) => origin.trim()).filter(Boolean)
+    : env.NODE_ENV === 'production'
+      ? false
+      : '*',
   limits: { guest: 5, user: 10 },
   guestSessionHours: 24,
   userSessionDays: 7,
+  importToken: env.IMPORT_TOKEN || '',
+  admin: {
+    email: (env.ADMIN_EMAIL || '').trim().toLowerCase(),
+    password: env.ADMIN_PASSWORD || '',
+    name: env.ADMIN_NAME || 'Administrator',
+  },
+  // Empty until GEMINI_API_KEY is set. The catalog assistant still answers.
+  geminiApiKey: env.GEMINI_API_KEY || '',
+  geminiModel: geminiModel(),
+  ai: {
+    apiKey: env.AI_API_KEY || '',
+    baseUrl: (env.AI_BASE_URL || 'https://api.openai.com/v1').replace(/\/$/, ''),
+    model: env.AI_MODEL || 'gpt-4o-mini',
+  },
+  resetCodeInResponse: env.NODE_ENV !== 'production' || env.PASSWORD_RESET_DEBUG === 'true',
 };
 
 if (!config.db) {

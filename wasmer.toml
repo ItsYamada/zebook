@@ -1,0 +1,21 @@
+# ZeBook on Wasmer Edge. The Node server listens on $PORT and reads DB_* or DATABASE_URL.
+# Build the site first (`npm run build:web` from the repo root), then deploy this directory.
+# Required environment: JWT_SECRET, and either DATABASE_URL or the Wasmer DB_* variables.
+# Optional: ADMIN_EMAIL, ADMIN_PASSWORD, GEMINI_API_KEY, CORS_ORIGIN, IMPORT_TOKEN, AUTO_MIGRATE.
+
+[package]
+name = "zebook"
+version = "1.0.0"
+description = "ZeBook public-domain library, website and API"
+
+[dependencies]
+"wasmer/node" = "*"
+
+[[command]]
+name = "server"
+module = "wasmer/node:node"
+runner = "wasi"
+
+[command.annotations.wasi]
+main-args = ["backend/src/server.js"]
+env = ["NODE_ENV=production"]

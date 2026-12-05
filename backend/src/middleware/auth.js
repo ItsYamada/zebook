@@ -1,6 +1,7 @@
 import jwt from 'jsonwebtoken';
 import { config } from '../config.js';
 import { query } from '../db.js';
+import { deviceKeyFrom } from '../lib/owner.js';
 
 export const signToken = (payload, expiresIn = '7d') => {
   return jwt.sign(payload, config.jwtSecret, { expiresIn });
@@ -34,13 +35,15 @@ export const requireAuth = async (req, res, next) => {
       userDetails = userRes.rows[0] || null;
     }
 
+    const isGuest = Boolean(guest || session.is_guest);
     req.auth = {
       sessionId: sid,
       userId: uid || null,
-      role: role || (guest ? 'guest' : 'user'),
-      isGuest: Boolean(guest || session.is_guest),
+      role: isGuest ? 'guest' : (userDetails?.role || role || 'user'),
+      isGuest,
       name: userDetails?.name,
       email: userDetails?.email,
+      deviceKey: deviceKeyFrom(req),
     };
 
     next();
@@ -48,3 +51,17 @@ export const requireAuth = async (req, res, next) => {
     return res.status(401).json({ error: 'Invalid or expired token' });
   }
 };
+
+export function requireUser(req, res, next) {
+  if (!req.auth || req.auth.isGuest || !req.auth.userId) {
+    return res.status(403).json({ error: 'Create an account to use My Library.', code: 'GUEST' });
+  }
+  return next();
+}
+
+export function requireAdmin(req, res, next) {
+  if (!req.auth || req.auth.isGuest || req.auth.role !== 'admin') {
+    return res.status(403).json({ error: 'Administrator access required' });
+  }
+  return next();
+}

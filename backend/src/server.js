@@ -1,10 +1,12 @@
 import app from './app.js';
 import { config } from './config.js';
 import { migrate } from './migrate.js';
+import { ensureAdmin } from './ensureAdmin.js';
 import { startImporter, importStatus } from './importBooks.js';
 
 try {
-  if (process.env.AUTO_MIGRATE === 'true') await migrate();
+  await migrate({ seed: process.env.AUTO_MIGRATE === 'true' });
+  await ensureAdmin();
 } catch (err) {
   console.error('Database setup failed:', err.message);
 }

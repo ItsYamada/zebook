@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import * as SecureStore from 'expo-secure-store';
-import { api, hasToken, loadToken, setToken } from './api';
+import { api, getToken, hasToken, loadToken, setToken } from './api';
 
 const FLAG = 'zebook_returning'; // set once someone has used the app on this phone
 
@@ -33,8 +33,13 @@ export function AuthProvider({ children }) {
     })();
   }, [refresh]);
 
-  async function startSession(path, body) {
-    const data = await api(path, { method: 'POST', body });
+  async function startSession(path, body, handoff = false) {
+    let handoffToken;
+    if (handoff) {
+      try { handoffToken = await SecureStore.getItemAsync('zebook_handoff'); } catch { handoffToken = null; }
+      try { await SecureStore.deleteItemAsync('zebook_handoff'); } catch { /* ignore */ }
+    }
+    const data = await api(path, { method: 'POST', body: { ...body, handoffToken } });
     await setToken(data.token);
     setReturning(true);
     try { await SecureStore.setItemAsync(FLAG, '1'); } catch { /* ignore */ }
@@ -43,17 +48,20 @@ export function AuthProvider({ children }) {
 
   const value = {
     me, loading, refresh, authMode, setAuthMode, returning,
-    login: (email, password) => startSession('/auth/login', { email, password }),
-    register: (name, email, password) => startSession('/auth/register', { name, email, password }),
+    login: (email, password) => startSession('/auth/login', { email, password }, true),
+    register: (name, email, password) => startSession('/auth/register', { name, email, password }, true),
     continueAsGuest: () => startSession('/auth/guest'),
     async logout() {
       try { await api('/auth/logout', { method: 'POST' }); } catch { /* already invalid */ }
       await setToken(null);
       setMe(null);
     },
-    async goRegister() { // guest -> create account
+    async goRegister() { // keep the guest session until register claims its downloads
       setAuthMode('register');
-      try { await api('/auth/logout', { method: 'POST' }); } catch { /* ignore */ }
+      const current = getToken();
+      if (current) {
+        try { await SecureStore.setItemAsync('zebook_handoff', current); } catch { /* ignore */ }
+      }
       await setToken(null);
       setMe(null);
     },

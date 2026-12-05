@@ -1,5 +1,6 @@
 -- ZeBook demo seed: 30 public-domain books from Project Gutenberg (MySQL).
--- Safe to run more than once. The 200-book importer in Phase 2 will replace this.
+-- Safe to run more than once. On startup the importer loads backend/data/books.json (378 titles)
+-- and skips anything already present, so a full catalog replaces this short demo.
 INSERT IGNORE INTO books (title, author, genre, description, `year`, cover_url, file_url) VALUES
 ('Pride and Prejudice','Jane Austen','Classics','Elizabeth Bennet and Mr Darcy navigate pride, class and first impressions in Regency England.',1813,'https://www.gutenberg.org/cache/epub/1342/pg1342.cover.medium.jpg','https://www.gutenberg.org/ebooks/1342'),
 ('Jane Eyre','Charlotte Brontë','Classics','An orphaned governess finds love and independence at the mysterious Thornfield Hall.',1847,'https://www.gutenberg.org/cache/epub/1260/pg1260.cover.medium.jpg','https://www.gutenberg.org/ebooks/1260'),
