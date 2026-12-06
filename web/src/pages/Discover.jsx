@@ -32,6 +32,7 @@ export default function Discover() {
   const authorQuery = useDebounced(author.trim());
   const { used, limit } = me.downloads;
   const limitReached = used >= limit;
+  const firstName = me.isGuest ? 'Reader' : (me.user?.name || 'Reader').split(' ')[0];
 
   useEffect(() => {
     api('/books/genres').then((d) => setGenres(d.genres)).catch(() => {});
@@ -77,23 +78,30 @@ export default function Discover() {
   return (
     <>
       <section className="hero">
-        <h1>Find your next read</h1>
-        <p>Filter the ZeBook library by title, author, and category.</p>
-        <div className="filters">
-          <input type="search" placeholder="Title" value={title} onChange={(e) => setTitle(e.target.value)} aria-label="Filter by title" />
-          <input type="search" placeholder="Author" value={author} onChange={(e) => setAuthor(e.target.value)} aria-label="Filter by author" />
-          <select value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Sort books">
-            <option value="title">Sort by title</option>
-            <option value="author">Sort by author</option>
-          </select>
-        </div>
-        <div className="chips" role="group" aria-label="Filter by category">
-          <button className={`chip-btn ${genre === '' ? 'on' : ''}`} onClick={() => setGenre('')}>All</button>
-          {genres.map((g) => (
-            <button key={g.genre} className={`chip-btn ${genre === g.genre ? 'on' : ''}`} onClick={() => setGenre(g.genre)}>
-              {g.genre} <small>{g.count}</small>
-            </button>
-          ))}
+        <div className="hero-inner">
+          <div className="hero-copy">
+            <span className="hero-kicker">Editorial Catalog</span>
+            <h1>Happy reading, {firstName}</h1>
+            <p>Browse timeless classics, inspect full book details, and keep your reading going anywhere.</p>
+          </div>
+
+          <div className="filters">
+            <input type="search" placeholder="Search by title…" value={title} onChange={(e) => setTitle(e.target.value)} aria-label="Filter by title" />
+            <input type="search" placeholder="Search by author…" value={author} onChange={(e) => setAuthor(e.target.value)} aria-label="Filter by author" />
+            <select value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Sort books">
+              <option value="title">Sort by title</option>
+              <option value="author">Sort by author</option>
+            </select>
+          </div>
+
+          <div className="chips" role="group" aria-label="Filter by category">
+            <button className={`chip-btn ${genre === '' ? 'on' : ''}`} onClick={() => setGenre('')}>All</button>
+            {genres.map((g) => (
+              <button key={g.genre} className={`chip-btn ${genre === g.genre ? 'on' : ''}`} onClick={() => setGenre(g.genre)}>
+                {g.genre} <small>{g.count}</small>
+              </button>
+            ))}
+          </div>
         </div>
       </section>
 
@@ -115,7 +123,9 @@ export default function Discover() {
         <ul className={`books ${status === 'loading' ? 'dim' : ''}`}>
           {books.map((b) => (
             <li key={b.id} className="book">
-              <Cover book={b} />
+              <Link to={`/book/${b.id}`} className="cover-link" aria-label={`Open ${b.title}`}>
+                <Cover book={b} />
+              </Link>
               <div className="meta">
                 <strong title={b.title}><Link to={`/book/${b.id}`}>{b.title}</Link></strong>
                 <span>{b.author}{b.year ? ` · ${b.year}` : ''}</span>

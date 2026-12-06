@@ -4,11 +4,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { api } from '../api';
 import { useAuth } from '../AuthContext';
 import Cover from '../components/Cover';
-import { colors, serif } from '../theme';
+import { serif, useTheme } from '../theme';
 
 export default function BookScreen({ bookId, onClose, onRead }) {
   const insets = useSafeAreaInsets();
   const { me, refresh, goRegister } = useAuth();
+  const { colors } = useTheme();
   const [book, setBook] = useState(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -39,40 +40,44 @@ export default function BookScreen({ bookId, onClose, onRead }) {
 
   return (
     <Modal visible animationType="slide" onRequestClose={onClose}>
-      <ScrollView contentContainerStyle={[styles.wrap, { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 24 }]}>
-        <Pressable onPress={onClose}><Text style={styles.back}>← Back</Text></Pressable>
+      <ScrollView style={{ backgroundColor: colors.paper }} contentContainerStyle={[styles.wrap, { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 24 }]}>
+        <Pressable onPress={onClose}><Text style={[styles.back, { color: colors.teal }]}>← Back</Text></Pressable>
         {!book && !error && <ActivityIndicator color={colors.teal} style={{ marginTop: 30 }} />}
-        {!!error && <Text style={styles.error}>{error}</Text>}
+        {!!error && <Text style={{ color: colors.danger }}>{error}</Text>}
         {book && (
-          <>
-            <View style={{ width: 150 }}><Cover book={book} /></View>
-            <Text style={styles.genre}>{book.genre}</Text>
-            <Text style={styles.title}>{book.title}</Text>
-            <Text style={styles.muted}>{book.author}{book.year ? ` · ${book.year}` : ''}</Text>
-            <Text style={styles.body}>{book.description || 'No description is stored for this book.'}</Text>
-            <View style={styles.notice}>
-              <Text style={styles.body}><Text style={{ fontWeight: '700' }}>{book.source}. </Text>{book.license}</Text>
+          <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.line }]}>
+            <View style={{ width: 155 }}><Cover book={book} /></View>
+            <Text style={[styles.genre, { backgroundColor: colors.tealSoft, color: colors.tealDark }]}>{book.genre}</Text>
+            <Text style={[styles.title, { color: colors.ink }]}>{book.title}</Text>
+            <Text style={{ color: colors.inkSoft }}>{book.author}{book.year ? ` · ${book.year}` : ''}</Text>
+            <Text style={[styles.body, { color: colors.ink }]}>{book.description || 'No description is stored for this book.'}</Text>
+            <View style={[styles.notice, { backgroundColor: colors.warnBg, borderColor: colors.warnLine }]}>
+              <Text style={[styles.body, { color: colors.ink }]}><Text style={{ fontWeight: '700' }}>{book.source}. </Text>{book.license}</Text>
             </View>
             {book.downloaded ? (
-              <Pressable style={styles.primary} onPress={() => onRead(book)}><Text style={styles.primaryText}>Read</Text></Pressable>
+              <Pressable style={[styles.primary, { backgroundColor: colors.ink }]} onPress={() => onRead(book)}>
+                <Text style={[styles.primaryText, { color: colors.surface }]}>Read</Text>
+              </Pressable>
             ) : (
-              <Pressable style={[styles.primary, (busy || limitReached) && styles.dim]} disabled={busy || limitReached} onPress={() => act(`/books/${book.id}/download`, { method: 'POST' })}>
-                <Text style={styles.primaryText}>{limitReached ? 'Limit reached' : 'Download'}</Text>
+              <Pressable style={[styles.primary, { backgroundColor: colors.ink }, (busy || limitReached) && styles.dim]} disabled={busy || limitReached} onPress={() => act(`/books/${book.id}/download`, { method: 'POST' })}>
+                <Text style={[styles.primaryText, { color: colors.surface }]}>{limitReached ? 'Limit reached' : 'Download'}</Text>
               </Pressable>
             )}
             {me.isGuest ? (
-              <Pressable style={styles.ghost} onPress={goRegister}><Text style={styles.ghostText}>Create an account to save</Text></Pressable>
+              <Pressable style={[styles.ghost, { borderColor: colors.line }]} onPress={goRegister}>
+                <Text style={[styles.ghostText, { color: colors.ink }]}>Create an account to save</Text>
+              </Pressable>
             ) : (
               <View style={{ gap: 8 }}>
-                <Pressable style={styles.ghost} disabled={busy} onPress={() => act(book.inLibrary ? `/library/${book.id}` : `/library/${book.id}`, book.inLibrary ? { method: 'DELETE' } : { method: 'POST' })}>
-                  <Text style={styles.ghostText}>{book.inLibrary ? 'Remove from My Library' : 'Save to My Library'}</Text>
+                <Pressable style={[styles.ghost, { borderColor: colors.line }]} disabled={busy} onPress={() => act(`/library/${book.id}`, book.inLibrary ? { method: 'DELETE' } : { method: 'POST' })}>
+                  <Text style={[styles.ghostText, { color: colors.ink }]}>{book.inLibrary ? 'Remove from My Library' : 'Save to My Library'}</Text>
                 </Pressable>
-                <Pressable style={styles.ghost} disabled={busy} onPress={() => act(`/library/${book.id}/favorite`, { method: 'PUT', body: { isFavorite: !book.isFavorite } })}>
-                  <Text style={styles.ghostText}>{book.isFavorite ? 'Unfavorite' : 'Favorite'}</Text>
+                <Pressable style={[styles.ghost, { borderColor: colors.line }]} disabled={busy} onPress={() => act(`/library/${book.id}/favorite`, { method: 'PUT', body: { isFavorite: !book.isFavorite } })}>
+                  <Text style={[styles.ghostText, { color: colors.ink }]}>{book.isFavorite ? 'Unfavorite' : 'Favorite'}</Text>
                 </Pressable>
               </View>
             )}
-          </>
+          </View>
         )}
       </ScrollView>
     </Modal>
@@ -80,17 +85,16 @@ export default function BookScreen({ bookId, onClose, onRead }) {
 }
 
 const styles = StyleSheet.create({
-  wrap: { padding: 16, gap: 10, backgroundColor: colors.paper },
-  back: { color: colors.teal, fontWeight: '700', fontSize: 16 },
-  genre: { alignSelf: 'flex-start', backgroundColor: colors.tealSoft, color: colors.tealDark, fontWeight: '700', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 99, overflow: 'hidden' },
-  title: { fontFamily: serif, fontWeight: '700', fontSize: 28, color: colors.ink },
-  muted: { color: colors.inkSoft },
-  body: { color: colors.ink, fontSize: 15, lineHeight: 22 },
-  notice: { backgroundColor: colors.warnBg, borderWidth: 1, borderColor: colors.warnLine, borderRadius: 8, padding: 12 },
-  primary: { backgroundColor: colors.teal, borderRadius: 8, paddingVertical: 12, alignItems: 'center' },
-  primaryText: { color: '#fff', fontWeight: '700' },
-  ghost: { borderWidth: 2, borderColor: colors.line, borderRadius: 8, paddingVertical: 11, alignItems: 'center' },
-  ghostText: { color: colors.ink, fontWeight: '700' },
-  error: { color: colors.danger },
+  wrap: { padding: 16, gap: 12 },
+  back: { fontWeight: '700', fontSize: 16 },
+  card: { padding: 16, borderRadius: 16, borderWidth: 1, gap: 10 },
+  genre: { alignSelf: 'flex-start', fontWeight: '700', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 99, overflow: 'hidden', fontSize: 12 },
+  title: { fontFamily: serif, fontWeight: '700', fontSize: 26 },
+  body: { fontSize: 15, lineHeight: 22 },
+  notice: { borderWidth: 1, borderRadius: 10, padding: 12 },
+  primary: { borderRadius: 10, paddingVertical: 12, alignItems: 'center' },
+  primaryText: { fontWeight: '700' },
+  ghost: { borderWidth: 1.5, borderRadius: 10, paddingVertical: 11, alignItems: 'center' },
+  ghostText: { fontWeight: '700' },
   dim: { opacity: 0.55 },
 });

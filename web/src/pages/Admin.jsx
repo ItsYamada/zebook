@@ -3,19 +3,42 @@ import { Navigate } from 'react-router-dom';
 import { api } from '../api.js';
 import { useAuth } from '../AuthContext.jsx';
 
+function isMobileClient() {
+  if (typeof window === 'undefined') return false;
+  return window.innerWidth < 860 || /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+}
+
 export default function Admin() {
   const { me } = useAuth();
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
+  const [mobileBlocked, setMobileBlocked] = useState(isMobileClient);
 
   useEffect(() => {
-    if (me.user?.role !== 'admin') return;
+    const onResize = () => setMobileBlocked(isMobileClient());
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+
+  useEffect(() => {
+    if (me.user?.role !== 'admin' || mobileBlocked) return;
     api('/admin/overview')
       .then(setData)
       .catch((err) => setError(err.message));
-  }, [me.user?.role]);
+  }, [me.user?.role, mobileBlocked]);
 
   if (me.isGuest || me.user?.role !== 'admin') return <Navigate to="/" replace />;
+
+  if (mobileBlocked) {
+    return (
+      <main className="content narrow">
+        <div className="soon">
+          <h2>Desktop only</h2>
+          <p className="muted">The ZeBook Admin dashboard is available on desktop screens only.</p>
+        </div>
+      </main>
+    );
+  }
 
   return (
     <main className="content">
