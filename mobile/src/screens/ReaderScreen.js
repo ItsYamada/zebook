@@ -107,9 +107,7 @@ export default function ReaderScreen({ book, onClose }) {
               <ActivityIndicator color={colors.teal} size="large" style={{ marginTop: 40 }} />
             ) : (
               <View style={{ opacity: status === 'loading' ? 0.45 : 1 }}>
-                {data.text.split('
-
-').map((p, i) => (
+                {(data.text || '').split('\n\n').map((p, i) => (
                   <Text key={i} style={[styles.para, { color: colors.readerText, fontSize: size, lineHeight: size * 1.7 }]}>{p}</Text>
                 ))}
               </View>
