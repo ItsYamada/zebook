@@ -34,7 +34,7 @@ function geminiModel() {
 }
 
 export const config = {
-  port: env.PORT || 5000,
+  port: env.PORT || (env.NODE_ENV === 'production' ? 8000 : 5000),
   db: databaseConfig(),
   dbSsl: env.DB_SSL === 'true',
   jwtSecret: env.JWT_SECRET,

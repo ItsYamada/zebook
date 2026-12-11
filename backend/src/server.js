@@ -4,16 +4,15 @@ import { migrate } from './migrate.js';
 import { ensureAdmin } from './ensureAdmin.js';
 import { startImporter, importStatus } from './importBooks.js';
 
-try {
-  await migrate({ seed: process.env.AUTO_MIGRATE === 'true' });
-  await ensureAdmin();
-} catch (err) {
-  console.error('Database setup failed:', err.message);
-}
-
-app.listen(config.port, () => {
+app.listen(config.port, '0.0.0.0', async () => {
   console.log(`ZeBook running on port ${config.port}`);
-  // Loads backend/data/books.json into the catalog a few seconds after start (set BOOK_TARGET=0 to switch it off).
+  try {
+    await migrate({ seed: process.env.AUTO_MIGRATE === 'true' });
+    await ensureAdmin();
+  } catch (err) {
+    console.error('Database setup failed:', err.message);
+  }
+
   if (process.env.BOOK_TARGET === '0') {
     importStatus.state = 'disabled';
     importStatus.note = 'BOOK_TARGET is 0, so the book import is switched off';
